@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>✈ Go Airport — 인천공항 출발 안내</title>
+  <style>
+    /* ── Reset & Base ─────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --navy:   #0d1b3e;
+      --blue:   #1a3a6b;
+      --sky:    #2563eb;
+      --gold:   #f59e0b;
+      --light:  #f0f4ff;
+      --card:   #ffffff;
+      --text:   #1e293b;
+      --muted:  #64748b;
+      --border: #e2e8f0;
+      --red:    #ef4444;
+      --green:  #22c55e;
+      --radius: 14px;
+      --shadow: 0 4px 24px rgba(13,27,62,.10);
+    }
+    body {
+      font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+      background: var(--light);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Header ───────────────────────────────────── */
+    header {
+      background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 100%);
+      color: #fff;
+      padding: 0 20px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 16px rgba(0,0,0,.3);
+    }
+    .header-inner {
+      max-width: 430px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 60px;
+    }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo-icon { font-size: 24px; }
+    .logo-text { font-size: 17px; font-weight: 700; letter-spacing: -.3px; }
+    .logo-sub  { font-size: 11px; opacity: .7; }
+    .btn-res-panel {
+      background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.25);
+      color: #fff;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: background .2s;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .btn-res-panel:hover { background: rgba(255,255,255,.22); }
+    .res-count-dot {
+      background: var(--gold);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ── Reservation Side Panel ───────────────────── */
+    .res-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(13,27,62,.45);
+      z-index: 200;
+    }
+    .res-overlay.open { display: block; }
+    .res-panel {
+      position: fixed;
+      top: 0; right: 0; bottom: 0;
+      width: min(320px, 92vw);
+      background: var(--card);
+      z-index: 201;
+      transform: translateX(100%);
+      transition: transform .25s ease;
+      display: flex;
+      flex-direction: column;
+      box-shadow: -4px 0 40px rgba(0,0,0,.2);
+    }
+    .res-panel.open { transform: translateX(0); }
+    .res-panel-header {
+      background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 100%);
+      color: #fff;
+      padding: 18px 20px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .res-panel-title    { font-size: 15px; font-weight: 700; }
+    .res-panel-subtitle { font-size: 11px; opacity: .7; margin-top: 3px; }
+    .res-panel-close {
+      background: rgba(255,255,255,.15);
+      border: 1px solid rgba(255,255,255,.25);
+      color: #fff; border-radius: 8px;
+      padding: 6px 12px; cursor: pointer; font-size: 13px;
+      flex-shrink: 0; margin-left: 12px;
+    }
+    .res-panel-body {
+      flex: 1; overflow-y: auto;
+      padding: 16px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .res-spinner-wrap {
+      text-align: center; padding: 48px 20px;
+      color: var(--muted); font-size: 14px;
+    }
+    .res-item {
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: border-color .18s, box-shadow .18s, transform .1s;
+    }
+    .res-item:hover { border-color: var(--sky); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(37,99,235,.1); }
+    .res-item.active { border-color: var(--sky); background: #eff6ff; box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+    .res-item-day  { font-size: 11px; font-weight: 700; color: var(--sky); margin-bottom: 8px; letter-spacing: .3px; }
+    .res-item-row  { display: flex; align-items: center; gap: 10px; }
+    .res-item-emoji { font-size: 22px; flex-shrink: 0; }
+    .res-item-info { flex: 1; min-width: 0; }
+    .res-item-id   { font-size: 16px; font-weight: 800; }
+    .res-item-dest { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .res-item-meta { margin-top: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .res-item-time { font-size: 19px; font-weight: 800; color: var(--navy); flex-shrink: 0; text-align: right; }
+    .status-pill {
+      display: inline-block;
+      font-size: 11px; font-weight: 700;
+      padding: 2px 8px; border-radius: 4px;
+    }
+    .sp-normal { background: #dcfce7; color: #15803d; }
+    .sp-delay  { background: #fef3c7; color: #b45309; }
+    .sp-cancel { background: #fee2e2; color: #dc2626; }
+    .sp-other  { background: var(--light); color: var(--muted); }
+    .res-panel-footer {
+      padding: 10px 16px;
+      border-top: 1px solid var(--border);
+      font-size: 11px; color: var(--muted);
+      text-align: center; flex-shrink: 0;
+    }
+
+    /* ── Wayfinding Modal ─────────────────────────── */
+    .wf-backdrop {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(13,27,62,.75);
+      z-index: 300;
+      align-items: center; justify-content: center;
+    }
+    .wf-backdrop.open { display: flex; }
+    .wf-modal {
+      background: #0d1b3e; border-radius: 14px;
+      width: min(960px, 96vw); height: min(680px, 92vh);
+      display: flex; flex-direction: column;
+      overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,.5);
+    }
+    .wf-header {
+      display: flex; align-items: center; gap: 14px;
+      padding: 14px 20px; background: #111d42;
+      border-bottom: 1px solid rgba(255,255,255,.1); flex-shrink: 0;
+    }
+    .wf-title  { font-size: 15px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; }
+    .wf-gate-badge { background: #f59e0b; color: #fff; font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 6px; }
+    .wf-dep-wrap { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+    .wf-dep-label { font-size: 12px; color: rgba(255,255,255,.6); white-space: nowrap; }
+    .wf-dep-sel {
+      background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2);
+      color: #fff; font-size: 13px; font-weight: 600;
+      padding: 6px 12px; border-radius: 8px; outline: none; cursor: pointer;
+      appearance: none; -webkit-appearance: none;
+    }
+    .wf-close {
+      background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2);
+      color: #fff; border-radius: 8px; padding: 6px 12px;
+      cursor: pointer; font-size: 13px; transition: background .15s;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .wf-close:hover { background: rgba(255,255,255,.22); }
+    .wf-frame { flex: 1; border: none; width: 100%; display: block; background: #f0ede6; }
+
+    /* ── Main ─────────────────────────────────────── */
+    main { max-width: 430px; margin: 0 auto; padding: 24px 16px 80px; }
+
+    /* ── Error / Loading ──────────────────────────── */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 32px; height: 32px;
+      border: 3px solid var(--border); border-top-color: var(--sky);
+      border-radius: 50%; animation: spin .7s linear infinite;
+      margin: 0 auto 12px;
+    }
+    .status-box {
+      text-align: center; padding: 48px 20px;
+      color: var(--muted); font-size: 15px; display: none;
+    }
+    .error-box {
+      background: #fff5f5; border: 1.5px solid #fecaca;
+      border-radius: 10px; padding: 16px 20px;
+      color: var(--red); font-size: 14px;
+      margin-bottom: 20px; display: none;
+    }
+
+    /* ── Welcome state ────────────────────────────── */
+    .welcome-state {
+      text-align: center; padding: 60px 20px;
+      color: var(--muted); display: none;
+    }
+    .welcome-state .wicon { font-size: 52px; margin-bottom: 16px; }
+    .welcome-state h2 { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+    .welcome-state p  { font-size: 14px; line-height: 1.7; }
+
+    /* ── Selected flight card ─────────────────────── */
+    .sfc {
+      background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 100%);
+      border-radius: var(--radius);
+      padding: 20px;
+      color: #fff;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+    .sfc-airline { font-size: 13px; opacity: .75; margin-bottom: 6px; }
+    .sfc-main    { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .sfc-id   { font-size: 28px; font-weight: 900; letter-spacing: -.5px; }
+    .sfc-dest { font-size: 14px; opacity: .8; margin-top: 3px; }
+    .sfc-time { font-size: 28px; font-weight: 900; text-align: right; }
+    .sfc-time-est { font-size: 12px; color: #fca5a5; margin-top: 2px; text-align: right; }
+    .sfc-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+    .sfc-chip {
+      background: rgba(255,255,255,.15);
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: 6px; padding: 3px 10px;
+      font-size: 12px; font-weight: 600;
+    }
+    .sfc-chip.gold   { background: var(--gold);   border-color: var(--gold); }
+    .sfc-chip.green  { background: #15803d;        border-color: #15803d; }
+    .sfc-chip.yellow { background: #b45309;        border-color: #b45309; }
+    .sfc-chip.red    { background: #dc2626;        border-color: #dc2626; }
+
+    /* ── Origin section ───────────────────────────── */
+    .origin-section {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+    .origin-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; }
+    .origin-input-row {
+      display: flex; gap: 8px; align-items: center; margin-bottom: 8px;
+    }
+    .origin-input {
+      flex: 1; padding: 10px 13px;
+      border: 1.5px solid var(--border); border-radius: 10px;
+      font-size: 14px; outline: none; transition: border-color .2s;
+    }
+    .origin-input:focus { border-color: var(--sky); box-shadow: 0 0 0 3px rgba(37,99,235,.1); }
+    .origin-input.has-value { border-color: var(--sky); }
+    .btn-apply {
+      padding: 10px 16px; background: var(--sky); color: #fff;
+      border: none; border-radius: 10px; font-size: 14px; font-weight: 700;
+      cursor: pointer; white-space: nowrap; transition: background .15s;
+    }
+    .btn-apply:hover { background: #1d4ed8; }
+    .origin-sub-row { display: flex; align-items: center; gap: 8px; }
+    .gps-dot {
+      display: inline-block; width: 7px; height: 7px;
+      border-radius: 50%; background: var(--green);
+      animation: gpsPulse 1.8s ease-in-out infinite; flex-shrink: 0;
+    }
+    @keyframes gpsPulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.7)} }
+    .origin-current {
+      font-size: 13px; color: var(--muted); flex: 1;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .btn-gps {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: transparent; border: 1.5px solid var(--border);
+      color: var(--muted); border-radius: 8px;
+      padding: 5px 11px; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all .15s; white-space: nowrap;
+    }
+    .btn-gps:hover { border-color: var(--sky); color: var(--sky); }
+    .btn-gps:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-gps-reset {
+      background: transparent; border: 1.5px solid var(--border);
+      color: var(--muted); border-radius: 8px;
+      padding: 5px 10px; font-size: 12px; cursor: pointer;
+      transition: all .15s; white-space: nowrap; display: none;
+    }
+    .btn-gps-reset:hover { border-color: var(--red); color: var(--red); }
+
+    /* ── Detail sections ──────────────────────────── */
+    .detail-body { display: flex; flex-direction: column; gap: 18px; }
+
+    .dsec {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .section-title {
+      font-size: 12px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .8px; color: var(--sky);
+      margin-bottom: 14px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    /* Info grid */
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .info-item { background: var(--light); border-radius: 10px; padding: 12px 14px; }
+    .info-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 4px; }
+    .info-value { font-size: 17px; font-weight: 800; color: var(--navy); }
+    .info-sub   { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Transport */
+    .transport-kakao {
+      display: flex; align-items: center; gap: 14px;
+      background: #eff6ff; border: 1.5px solid #bfdbfe;
+      border-radius: 12px; padding: 16px;
+      text-decoration: none; color: var(--text);
+      transition: border-color .18s, box-shadow .18s;
+      margin-bottom: 14px;
+    }
+    .transport-kakao:hover { border-color: var(--sky); box-shadow: 0 4px 16px rgba(37,99,235,.12); }
+    .tk-icon  { font-size: 26px; flex-shrink: 0; }
+    .tk-body  { flex: 1; }
+    .tk-label { font-size: 14px; font-weight: 700; }
+    .tk-note  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .tk-arrow { font-size: 14px; color: var(--sky); font-weight: 700; flex-shrink: 0; }
+
+    .transit-options { display: flex; flex-direction: column; gap: 10px; }
+    .transit-opt { display: flex; align-items: flex-start; gap: 12px; background: var(--light); border-radius: 10px; padding: 14px 16px; }
+    .transit-opt-icon  { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+    .transit-opt-body  { flex: 1; }
+    .transit-opt-title { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+    .transit-opt-desc  { font-size: 13px; color: var(--muted); line-height: 1.6; }
+    .transit-opt-time  { font-size: 14px; font-weight: 700; color: var(--sky); margin-top: 4px; }
+
+    /* Steps */
+    .steps { display: flex; flex-direction: column; gap: 0; }
+    .step  { display: flex; align-items: flex-start; gap: 14px; padding: 12px 0; position: relative; }
+    .step:not(:last-child)::after {
+      content: ''; position: absolute;
+      left: 15px; top: 44px;
+      width: 2px; height: calc(100% - 30px);
+      background: var(--border);
+    }
+    .step-num {
+      width: 32px; height: 32px;
+      background: var(--sky); color: #fff;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 800; flex-shrink: 0; position: relative; z-index: 1;
+    }
+    .step-body  { flex: 1; padding-top: 4px; }
+    .step-title { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+    .step-desc  { font-size: 13px; color: var(--muted); line-height: 1.6; }
+    .step-highlight { display: inline-block; background: #fef3c7; color: #92400e; padding: 1px 7px; border-radius: 4px; font-weight: 700; font-size: 13px; }
+    .step-highlight.blue { background: #dbeafe; color: #1e40af; }
+
+    .btn-wayfind {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #1e3a5f; color: #93c5fd;
+      border: 1px solid #2563eb; border-radius: 8px;
+      padding: 7px 14px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all .15s; margin-top: 8px;
+    }
+    .btn-wayfind:hover { background: #2563eb; color: #fff; }
+
+    .terminal-guide-box { font-size: 13px; color: var(--muted); line-height: 1.9; }
+  </style>
+</head>
+<body>
+
+<!-- ── Reservation Panel ── -->
+<div class="res-overlay" id="resOverlay" onclick="closeResPanel()"></div>
+<div class="res-panel" id="resPanel">
+  <div class="res-panel-header">
+    <div>
+      <div class="res-panel-title">예약 목록</div>
+      <div class="res-panel-subtitle">항공편을 선택하면 상세 안내를 드립니다</div>
+    </div>
+    <button class="res-panel-close" onclick="closeResPanel()">✕</button>
+  </div>
+  <div class="res-panel-body" id="resPanelBody">
+    <div class="res-spinner-wrap">
+      <div class="spinner"></div>
+      항공편 조회 중…
+    </div>
+  </div>
+  <div class="res-panel-footer">인천공항 실시간 출발편 기준</div>
+</div>
+
+<!-- ── Wayfinding Modal ── -->
+<div class="wf-backdrop" id="wfBackdrop" onclick="if(event.target===this)closeWayfinding()">
+  <div class="wf-modal">
+    <div class="wf-header">
+      <div class="wf-title">
+        <span>탑승구 안내</span>
+        <span class="wf-gate-badge" id="wfGateBadge">—</span>
+      </div>
+      <div class="wf-dep-wrap">
+        <span class="wf-dep-label">출국장</span>
+        <select class="wf-dep-sel" id="wfDepSel" onchange="wfChangeDep(this.value)">
+          <option value="1">1번 출국장</option>
+          <option value="2">2번 출국장</option>
+          <option value="3" selected>3번 출국장</option>
+          <option value="4">4번 출국장</option>
+          <option value="5">5번 출국장</option>
+        </select>
+      </div>
+      <button class="wf-close" onclick="closeWayfinding()">✕ 닫기</button>
+    </div>
+    <iframe class="wf-frame" id="wfFrame" src="" allow=""></iframe>
+  </div>
+</div>
+
+<!-- ── Header ── -->
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <span class="logo-icon">✈</span>
+      <div>
+        <div class="logo-text">Go Airport</div>
+        <div class="logo-sub">인천공항 출발 안내</div>
+      </div>
+    </div>
+    <button class="btn-res-panel" onclick="openResPanel()">
+      📋 예약 목록 <span class="res-count-dot" id="resCountDot">—</span>
+    </button>
+  </div>
+</header>
+
+<!-- ── Main ── -->
+<main>
+  <div class="error-box"  id="errorBox"></div>
+  <div class="status-box" id="loadingBox">
+    <div class="spinner"></div>
+    항공편을 불러오는 중입니다…
+  </div>
+
+  <!-- 선택 전 안내 -->
+  <div class="welcome-state" id="welcomeState">
+    <div class="wicon">✈</div>
+    <h2>출발 준비를 도와드립니다</h2>
+    <p>우측 상단 <strong>예약 목록</strong>에서<br>항공편을 선택해주세요</p>
+  </div>
+
+  <!-- 항공편 선택 후 뷰 -->
+  <div id="flightView" style="display:none">
+
+    <!-- 선택된 항공편 카드 -->
+    <div class="sfc">
+      <div class="sfc-airline" id="sfAirline"></div>
+      <div class="sfc-main">
+        <div>
+          <div class="sfc-id"   id="sfId"></div>
+          <div class="sfc-dest" id="sfDest"></div>
+        </div>
+        <div>
+          <div class="sfc-time"    id="sfTime"></div>
+          <div class="sfc-time-est" id="sfEst"></div>
+        </div>
+      </div>
+      <div class="sfc-chips" id="sfChips"></div>
+    </div>
+
+    <!-- 출발지 -->
+    <div class="origin-section">
+      <div class="origin-label">출발지</div>
+      <div class="origin-input-row">
+        <input class="origin-input" id="originInput" type="text"
+               placeholder="주소 또는 지역명 입력 (예: 강남역)"
+               onkeydown="if(event.key==='Enter')applyAddress()" />
+        <button class="btn-apply" onclick="applyAddress()">적용</button>
+      </div>
+      <div class="origin-sub-row">
+        <span id="gpsIndicator" style="display:none"><span class="gps-dot"></span></span>
+        <span class="origin-current" id="originCurrent">설정 안됨 — 카카오맵 링크 활성화 시 필요</span>
+        <button class="btn-gps" id="btnGps" onclick="requestGPS()">◎ GPS</button>
+        <button class="btn-gps-reset" id="btnGpsReset" onclick="resetOrigin()">✕</button>
+      </div>
+    </div>
+
+    <div class="detail-body">
+
+      <!-- 항공편 정보 -->
+      <div class="dsec">
+        <div class="section-title">항공편 정보</div>
+        <div class="info-grid" id="infoGrid"></div>
+      </div>
+
+      <!-- 교통 안내 -->
+      <div class="dsec">
+        <div class="section-title">출발지에서 공항까지</div>
+        <a class="transport-kakao" id="kakaoLink" href="#" target="_blank" rel="noopener"
+           onclick="gaTransportClick(event)">
+          <div class="tk-icon">🗺</div>
+          <div class="tk-body">
+            <div class="tk-label">카카오맵 길찾기</div>
+            <div class="tk-note" id="kakaoNote">출발지 입력 후 활성화됩니다</div>
+          </div>
+          <div class="tk-arrow">→</div>
+        </a>
+        <div class="transit-options">
+          <div class="transit-opt">
+            <div class="transit-opt-icon">🚇</div>
+            <div class="transit-opt-body">
+              <div class="transit-opt-title">공항철도 AREX 직통열차</div>
+              <div class="transit-opt-desc">서울역 출발 → 인천공항 무정차 직통</div>
+              <div class="transit-opt-time" id="arexTime">—</div>
+            </div>
+          </div>
+          <div class="transit-opt">
+            <div class="transit-opt-icon">🚌</div>
+            <div class="transit-opt-body">
+              <div class="transit-opt-title">공항리무진버스</div>
+              <div class="transit-opt-desc">출발지 인근 정류장 → 인천공항 직행<br>
+                운행 노선·시간표는 인천공항 공식 앱 또는 네이버지도 참조</div>
+              <div class="transit-opt-time">약 60–120분 (도로 상황에 따라 변동)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 출국 단계 -->
+      <div class="dsec">
+        <div class="section-title">출국 단계 안내</div>
+        <div class="steps">
+          <div class="step">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              <div class="step-title">터미널 도착</div>
+              <div class="step-desc">인천국제공항 <span class="step-highlight" id="s1Terminal">—</span> 으로 이동합니다.</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              <div class="step-title">탑승수속 (체크인)</div>
+              <div class="step-desc">
+                <span class="step-highlight" id="s2Chkin">체크인 카운터</span> 에서 수속합니다. 수하물이 있으면 이 단계에서 맡깁니다.<br>
+                <em style="font-size:12px;color:var(--muted)">※ 국제선 기준 출발 2–3시간 전 수속 마감 권고</em>
+              </div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">3</div>
+            <div class="step-body">
+              <div class="step-title">출국심사</div>
+              <div class="step-desc">수속 후 출국장으로 입장해 출국심사를 받습니다. 한국 국적은 자동출입국심사대(스마트 출입국)를 이용할 수 있습니다.</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">4</div>
+            <div class="step-body">
+              <div class="step-title">보안검색</div>
+              <div class="step-desc">출국심사 후 보안검색대를 통과합니다. 노트북·액체류는 별도 트레이에 올려놓으세요.</div>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">5</div>
+            <div class="step-body">
+              <div class="step-title">탑승구 이동</div>
+              <div class="step-desc">배정된 게이트 <span class="step-highlight blue" id="s5Gate">—</span> 으로 이동합니다.</div>
+              <button class="btn-wayfind" id="wfBtn" style="display:none" onclick="openWayfinding()">
+                🗺 T1 탑승구 길 안내
+              </button>
+              <a class="btn-wayfind" id="airportMapBtn"
+                 href="https://www.airport.kr/geomap/ap_ko/view.do#/search"
+                 target="_blank" rel="noopener" style="display:none; text-decoration:none">
+                🗺 인천공항 공식 지도
+              </a>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">6</div>
+            <div class="step-body">
+              <div class="step-title">탑승 (보딩)</div>
+              <div class="step-desc">출발 30–40분 전 탑승 시작이 일반적입니다. 탑승권과 여권을 준비하고 게이트 앞에서 대기하세요.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 터미널 안내 -->
+      <div class="dsec">
+        <div class="section-title">터미널 안내</div>
+        <div class="terminal-guide-box" id="terminalGuide"></div>
+      </div>
+
+    </div><!-- /detail-body -->
+  </div><!-- /flightView -->
+</main>
+
+<script>
+// ── 상수 ──────────────────────────────────────────────
+const AIRPORTS = {
+  T1: { name: '인천공항제1터미널', lat: 37.4491, lng: 126.4516 },
+  T2: { name: '인천공항제2터미널', lat: 37.4602, lng: 126.4407 },
+};
+const TERMINAL_MAP = {
+  P01: { label: '제1터미널',          airportKey: 'T1', arex: 'T1 약 43분 (서울역 직통)' },
+  P02: { label: '탑승동 (제1터미널)', airportKey: 'T1', arex: 'T1 약 43분 (서울역 직통) + 탑승동 셔틀 약 6분' },
+  P03: { label: '제2터미널',          airportKey: 'T2', arex: 'T2 약 51분 (서울역 직통)' },
+};
+const WF_GATES = new Set([
+  5,6,7,8,9,10,11,12,14,15,16,17,18,19,20,21,22,23,24,25,
+  26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,45,46,47,48,49,50
+]);
+const DAY_LABELS = ['오늘', '내일', '모레'];
+
+// ── 상태 ──────────────────────────────────────────────
+let origin        = null;   // null = 미설정
+let selectedFlight = null;
+let demoFlights   = [];     // [{ dayLabel, dateStr, flight }]
+let hasKakaoKey   = false;
+const pageLoadTime = Date.now();
+
+// ── GA4 ───────────────────────────────────────────────
+// ga4() 로 래핑 — window.gtag 와 이름 충돌 방지 (재귀 방지)
+function ga4(eventName, params) {
+  const _gtag = window['gtag'];  // GA 스크립트 로드 시 실제 gtag 참조
+  if (typeof _gtag === 'function') _gtag('event', eventName, params || {});
+  console.log('[GA4]', eventName, params || {});
+}
+function getSource() {
+  const p = new URLSearchParams(location.search);
+  return p.get('source') || (document.referrer.includes('mypage') ? 'mypage' : 'direct');
+}
+window.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    ga4('go_airport_exit', { time_spent: Math.round((Date.now() - pageLoadTime) / 1000) });
+  }
+});
+
+// ── 초기화 ────────────────────────────────────────────
+(async function init() {
+  ga4('go_airport_enter', { source: getSource() });
+
+  try {
+    const cfg = await fetch('/api/config').then(r => r.json());
+    hasKakaoKey = cfg.hasKakaoKey || false;
+  } catch (_) {}
+
+  showLoading(true);
+  try {
+    await loadDemoFlights();
+  } catch (e) {
+    showLoading(false);
+    renderResPanel();
+    setError('⚠ 초기화 오류: ' + e.message);
+    document.getElementById('welcomeState').style.display = 'block';
+  }
+})();
+
+// ── PNR 난수 생성 (영문 대문자 + 숫자 6자리) ─────────────
+function genPNR() {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+}
+
+// ── 데모 항공편 로드 (오늘/내일/모레 각 1편) ─────────────
+async function loadDemoFlights() {
+  const today = new Date();
+  const cutoff = new Date(today.getTime() + 6 * 60 * 60 * 1000); // 현재 + 6시간
+
+  const fetches = [0, 1, 2].map(async (i) => {
+    const d = new Date(today);
+    d.setDate(today.getDate() + i);
+    const dateStr = d.toISOString().slice(0, 10).replace(/-/g, '');
+
+    // 클라이언트 사이드 타임아웃 (12초) — 서버 무응답 시 무한 대기 방지
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 12000);
+
+    try {
+      const params = new URLSearchParams({ searchDate: dateStr, numOfRows: 50, pageNo: 1 });
+      const res  = await fetch(`/api/flights?${params}`, { signal: controller.signal });
+      clearTimeout(tid);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '조회 실패');
+
+      const raw = data?.response?.body?.items;
+      let items = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+      if (!items.length) return null;
+
+      // 오늘(i===0)은 현재 시각 + 6시간 이후 출발 편만
+      if (i === 0) {
+        items = items.filter(f => {
+          const s = String(f.scheduleDatetime || '').replace(/\D/g, '');
+          if (s.length < 12) return false;
+          const dep = new Date(
+            +s.slice(0,4), +s.slice(4,6) - 1, +s.slice(6,8),
+            +s.slice(8,10), +s.slice(10,12)
+          );
+          return dep >= cutoff;
+        });
+        if (!items.length) return null;
+      }
+
+      // 대형 항공사 우선, 없으면 첫 번째
+      const flight = items.find(f =>
+        f.airline?.includes('대한항공') || f.airline?.includes('아시아나') ||
+        f.airline?.includes('제주')     || f.airline?.includes('진에어')
+      ) || items[0];
+      return { pnr: genPNR(), dateStr, flight };
+    } catch (e) {
+      clearTimeout(tid);
+      console.warn(`[day+${i} 조회 실패]`, e.name === 'AbortError' ? '타임아웃' : e.message);
+      return null;
+    }
+  });
+
+  // allSettled: 하나가 실패해도 나머지 결과 사용
+  const settled = await Promise.allSettled(fetches);
+  demoFlights = settled
+    .filter(r => r.status === 'fulfilled' && r.value)
+    .map(r => r.value);
+
+  showLoading(false);
+  renderResPanel();
+
+  if (!demoFlights.length) {
+    setError('⚠ 항공편 정보를 불러올 수 없습니다. 서버의 SERVICE_KEY 설정을 확인해주세요.');
+    document.getElementById('welcomeState').style.display = 'block';
+    return;
+  }
+  // 가장 늦은 날짜(마지막 항목) 자동 선택
+  const lastIdx = demoFlights.length - 1;
+  selectFlight(demoFlights[lastIdx], lastIdx);
+}
+
+// ── 예약 패널 렌더링 ──────────────────────────────────
+function renderResPanel() {
+  const body = document.getElementById('resPanelBody');
+  document.getElementById('resCountDot').textContent = demoFlights.length || '—';
+
+  if (!demoFlights.length) {
+    body.innerHTML = '<div class="res-spinner-wrap">조회된 항공편이 없습니다</div>';
+    return;
+  }
+
+  body.innerHTML = '';
+  demoFlights.forEach((item, idx) => {
+    const f    = item.flight;
+    const time = parseTime(f.scheduleDatetime);
+    const est  = parseTime(f.estimatedDatetime);
+    const si   = getStatus(f.remark);
+    const term = TERMINAL_MAP[f.terminalId || 'P01']?.label || f.terminalId || '—';
+
+    const div = document.createElement('div');
+    div.className = 'res-item';
+    div.id = `ri_${idx}`;
+    div.onclick = () => { selectFlight(item, idx); closeResPanel(); };
+    div.innerHTML = `
+      <div class="res-item-day">${esc(item.pnr)} · ${fmtDate(item.dateStr)}</div>
+      <div class="res-item-row">
+        <div class="res-item-emoji">${airlineEmoji(f.airline)}</div>
+        <div class="res-item-info">
+          <div class="res-item-id">${esc(f.flightId || '—')}</div>
+          <div class="res-item-dest">${esc(f.airline || '')} · ${esc(f.airport || '—')}</div>
+          <div class="res-item-meta">
+            <span class="status-pill ${si.pillCls}">${si.label}</span>
+            <span style="font-size:11px;color:var(--muted)">${esc(term)}</span>
+          </div>
+        </div>
+        <div style="flex-shrink:0;text-align:right">
+          <div class="res-item-time">${time}</div>
+          ${est && est !== time ? `<div style="font-size:11px;color:var(--red);font-weight:600">${est}</div>` : ''}
+        </div>
+      </div>
+    `;
+    body.appendChild(div);
+  });
+}
+
+// ── 항공편 선택 ───────────────────────────────────────
+function selectFlight(item, idx) {
+  selectedFlight = item.flight;
+  document.querySelectorAll('.res-item').forEach(el => el.classList.remove('active'));
+  const activeEl = document.getElementById(`ri_${idx}`);
+  if (activeEl) activeEl.classList.add('active');
+
+  const f        = item.flight;
+  const termId   = f.terminalId || 'P01';
+  const termInfo = TERMINAL_MAP[termId] || TERMINAL_MAP['P01'];
+  const airport  = AIRPORTS[termInfo.airportKey];
+  const gate     = f.gateNumber || '';
+  const chkin    = f.chkinRange || '';
+  const time     = parseTime(f.scheduleDatetime);
+  const est      = parseTime(f.estimatedDatetime);
+  const si       = getStatus(f.remark);
+
+  // 선택된 항공편 카드
+  document.getElementById('sfAirline').textContent = `${airlineEmoji(f.airline)} ${f.airline || '—'}`;
+  document.getElementById('sfId').textContent   = f.flightId || '—';
+  document.getElementById('sfDest').textContent = `${f.airport || '—'} (${f.airportCode || '—'})`;
+  document.getElementById('sfTime').textContent = time;
+  document.getElementById('sfEst').textContent  = est && est !== time ? `실제 출발 ${est}` : '';
+
+  const statusChip = si.pillCls === 'sp-cancel' ? 'red' : si.pillCls === 'sp-delay' ? 'yellow' : 'green';
+  document.getElementById('sfChips').innerHTML = `
+    <span class="sfc-chip">${esc(termInfo.label)}</span>
+    ${gate ? `<span class="sfc-chip gold">Gate ${esc(gate)}</span>` : '<span class="sfc-chip">게이트 미배정</span>'}
+    <span class="sfc-chip ${statusChip}">${si.label}</span>
+    <span class="sfc-chip">${item.dayLabel} ${time} 출발</span>
+  `;
+
+  // 정보 그리드
+  document.getElementById('infoGrid').innerHTML = `
+    <div class="info-item">
+      <div class="info-label">출발 시간</div>
+      <div class="info-value">${time}</div>
+      <div class="info-sub" ${est && est !== time ? 'style="color:var(--red);font-weight:600"' : ''}>
+        ${est && est !== time ? `실제: ${est}` : '정시 출발'}
+      </div>
+    </div>
+    <div class="info-item">
+      <div class="info-label">터미널</div>
+      <div class="info-value" style="font-size:15px">${esc(termInfo.label)}</div>
+      <div class="info-sub">인천국제공항</div>
+    </div>
+    <div class="info-item">
+      <div class="info-label">탑승구</div>
+      <div class="info-value">${gate ? `Gate ${esc(gate)}` : '—'}</div>
+      <div class="info-sub">${gate ? '출국 후 이동' : '출발 당일 확인 가능합니다'}</div>
+    </div>
+    <div class="info-item">
+      <div class="info-label">체크인 카운터</div>
+      <div class="info-value" style="font-size:15px">${chkin || '—'}</div>
+      <div class="info-sub">${chkin ? '탑승수속 위치' : '출발 당일 확인 가능합니다'}</div>
+    </div>
+    <div class="info-item">
+      <div class="info-label">목적지</div>
+      <div class="info-value" style="font-size:14px">${esc(f.airport || '—')}</div>
+      <div class="info-sub">${esc(f.airportCode || '')}</div>
+    </div>
+    <div class="info-item">
+      <div class="info-label">운항 상태</div>
+      <div class="info-value" style="font-size:14px">${si.label}</div>
+      <div class="info-sub">${esc(f.remark || '—')}</div>
+    </div>
+  `;
+
+  // 교통 안내
+  document.getElementById('arexTime').textContent = termInfo.arex;
+  updateKakaoLink(airport);
+
+  // 출국 단계
+  document.getElementById('s1Terminal').textContent = termInfo.label;
+  document.getElementById('s2Chkin').textContent    = chkin ? `카운터 ${chkin}` : '체크인 카운터 (당일 확인)';
+  document.getElementById('s5Gate').textContent     = gate  ? `${gate}번`       : '(출발 당일 배정)';
+
+  // 터미널 안내
+  const tg = document.getElementById('terminalGuide');
+  if (termId === 'P03') {
+    tg.innerHTML = `<strong>제2터미널</strong>은 대한항공·델타·에어프랑스·KLM 등이 주로 이용합니다.<br>
+      T2 전용 공항철도역 하차 후 바로 연결됩니다. 체크인 카운터·출국장은 3층에 위치합니다.`;
+  } else if (termId === 'P02') {
+    tg.innerHTML = `<strong>탑승동</strong>은 제1터미널에 포함되어 있습니다.<br>
+      제1터미널 도착 후 <strong>셔틀트레인(약 6분)</strong>을 타고 탑승동으로 이동합니다.<br>
+      3층 탑승동 이동 표지판을 따라 이동하고, 출발 여유 시간을 충분히 두세요.`;
+  } else {
+    tg.innerHTML = `<strong>제1터미널</strong>은 아시아나항공 및 대부분의 외항사가 이용합니다.<br>
+      공항철도 인천공항 1터미널역 하차 → 지하 1층 출구로 터미널과 직접 연결됩니다.`;
+  }
+
+  // Wayfinding 버튼
+  const isT1     = termId === 'P01' || termId === 'P02';
+  const gateNum  = parseInt(gate, 10);
+  const wfBtn    = document.getElementById('wfBtn');
+  const mapBtn   = document.getElementById('airportMapBtn');
+  if (isT1 && gateNum && WF_GATES.has(gateNum)) {
+    wfBtn.style.display = 'inline-flex'; mapBtn.style.display = 'none';
+  } else if (gate) {
+    wfBtn.style.display = 'none'; mapBtn.style.display = 'inline-flex';
+  } else {
+    wfBtn.style.display = 'none'; mapBtn.style.display = 'none';
+  }
+
+  ga4('flight_detail_open', { flight_id: f.flightId, terminal: termId });
+
+  document.getElementById('welcomeState').style.display = 'none';
+  document.getElementById('flightView').style.display   = 'block';
+}
+
+// ── 예약 패널 열기/닫기 ──────────────────────────────
+function openResPanel()  {
+  document.getElementById('resPanel').classList.add('open');
+  document.getElementById('resOverlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeResPanel() {
+  document.getElementById('resPanel').classList.remove('open');
+  document.getElementById('resOverlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// ── 카카오맵 ─────────────────────────────────────────
+function updateKakaoLink(airport) {
+  const link = document.getElementById('kakaoLink');
+  const note = document.getElementById('kakaoNote');
+  if (origin) {
+    link.href = `https://map.kakao.com/link/by/car/${origin.name},${origin.lat},${origin.lng}/${airport.name},${airport.lat},${airport.lng}`;
+    note.textContent = `${origin.name} → 인천공항`;
+  } else {
+    link.href = '#';
+    note.textContent = '출발지 입력 후 활성화됩니다';
+  }
+}
+function refreshKakaoLink() {
+  if (!selectedFlight) return;
+  const ti = TERMINAL_MAP[selectedFlight.terminalId || 'P01'] || TERMINAL_MAP['P01'];
+  updateKakaoLink(AIRPORTS[ti.airportKey]);
+}
+function gaTransportClick(e) {
+  if (!origin) { e.preventDefault(); return; }
+  if (!selectedFlight) return;
+  const ti = TERMINAL_MAP[selectedFlight.terminalId || 'P01'] || TERMINAL_MAP['P01'];
+  ga4('transport_link_click', { destination_terminal: ti.airportKey });
+}
+
+// ── 출발지: 주소 입력 ────────────────────────────────
+async function applyAddress() {
+  const query = document.getElementById('originInput').value.trim();
+  if (!query) return;
+
+  if (!hasKakaoKey) {
+    // 카카오 키 없으면 좌표 없이 이름만 저장 (맵 링크 미작동 허용)
+    origin = { name: query, lat: null, lng: null };
+    renderOriginSub(query, false);
+    document.getElementById('originInput').classList.add('has-value');
+    refreshKakaoLink();
+    return;
+  }
+
+  const btn = document.querySelector('.btn-apply');
+  btn.textContent = '…'; btn.disabled = true;
+  try {
+    const res  = await fetch(`/api/address2coord?query=${encodeURIComponent(query)}`);
+    if (!res.ok) { alert('주소를 찾을 수 없습니다.'); return; }
+    const data = await res.json();
+    origin = { name: data.name || query, lat: data.lat, lng: data.lng };
+    document.getElementById('originInput').value = origin.name;
+    document.getElementById('originInput').classList.add('has-value');
+    renderOriginSub(origin.name, false);
+    refreshKakaoLink();
+  } catch (e) {
+    alert('주소 검색 중 오류가 발생했습니다.');
+  } finally {
+    btn.textContent = '적용'; btn.disabled = false;
+  }
+}
+
+// ── 출발지: GPS ───────────────────────────────────────
+function requestGPS() {
+  if (!navigator.geolocation) { alert('이 브라우저는 위치 서비스를 지원하지 않습니다.'); return; }
+  const btn = document.getElementById('btnGps');
+  btn.disabled = true; btn.textContent = '⏳';
+
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const { latitude: lat, longitude: lng } = pos.coords;
+      origin = { name: '현재 위치', lat, lng, isGPS: true };
+      renderOriginSub(`현재 위치 (${lat.toFixed(4)}, ${lng.toFixed(4)})`, true);
+
+      if (hasKakaoKey) {
+        try {
+          const r = await fetch(`/api/geocode?lat=${lat}&lng=${lng}`);
+          if (r.ok) {
+            const d = await r.json();
+            if (d.address) { origin.name = d.address; renderOriginSub(d.address, true); }
+          }
+        } catch (e) { console.warn('주소 변환 실패:', e.message); }
+      }
+      btn.disabled = false; btn.textContent = '◎ GPS';
+      refreshKakaoLink();
+    },
+    (err) => {
+      btn.disabled = false; btn.textContent = '◎ GPS';
+      const msgs = { 1: '위치 접근 권한이 거부되었습니다.', 2: '위치를 확인할 수 없습니다.', 3: '요청이 시간 초과되었습니다.' };
+      alert(msgs[err.code] || '위치를 가져올 수 없습니다.');
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+function resetOrigin() {
+  origin = null;
+  document.getElementById('originInput').value = '';
+  document.getElementById('originInput').classList.remove('has-value');
+  renderOriginSub(null, false);
+  refreshKakaoLink();
+}
+
+function renderOriginSub(text, isGPS) {
+  const cur    = document.getElementById('originCurrent');
+  const dot    = document.getElementById('gpsIndicator');
+  const reset  = document.getElementById('btnGpsReset');
+  if (text) {
+    cur.textContent    = text;
+    dot.style.display  = isGPS ? 'inline-block' : 'none';
+    reset.style.display = 'inline-block';
+  } else {
+    cur.textContent    = '설정 안됨 — 카카오맵 링크 활성화 시 필요';
+    dot.style.display  = 'none';
+    reset.style.display = 'none';
+  }
+}
+
+// ── Wayfinding ────────────────────────────────────────
+let wfCurrentGate = 0, wfCurrentDep = 3, wfFrameLoaded = false;
+
+function openWayfinding() {
+  if (!selectedFlight) return;
+  const gate = parseInt(selectedFlight.gateNumber || '0', 10);
+  if (!gate || !WF_GATES.has(gate)) return;
+  wfCurrentGate = gate;
+  wfCurrentDep  = parseInt(document.getElementById('wfDepSel').value || '3', 10);
+  document.getElementById('wfGateBadge').textContent = `Gate ${gate}`;
+
+  const frame = document.getElementById('wfFrame');
+  const src   = `/wayfinding.html?embed=1&dep=${wfCurrentDep}&gate=${gate}`;
+  if (wfFrameLoaded && frame.contentWindow && frame.src.includes('/wayfinding.html')) {
+    frame.contentWindow.postMessage({ type: 'wf-route', dep: wfCurrentDep, gate }, '*');
+  } else {
+    frame.src = src; wfFrameLoaded = true;
+  }
+  document.getElementById('wfBackdrop').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeWayfinding() {
+  document.getElementById('wfBackdrop').classList.remove('open');
+  document.body.style.overflow = '';
+}
+function wfChangeDep(v) {
+  wfCurrentDep = parseInt(v, 10);
+  const f = document.getElementById('wfFrame');
+  if (f.contentWindow && wfFrameLoaded) {
+    f.contentWindow.postMessage({ type: 'wf-route', dep: wfCurrentDep, gate: wfCurrentGate }, '*');
+  }
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (document.getElementById('wfBackdrop').classList.contains('open')) closeWayfinding();
+  else if (document.getElementById('resPanel').classList.contains('open')) closeResPanel();
+});
+
+// ── 유틸 ─────────────────────────────────────────────
+function showLoading(on) {
+  document.getElementById('loadingBox').style.display = on ? 'block' : 'none';
+}
+function setError(msg) {
+  const b = document.getElementById('errorBox');
+  b.textContent = msg; b.style.display = msg ? 'block' : 'none';
+}
+function parseTime(dt) {
+  if (!dt) return '—';
+  const s = String(dt).replace(/\D/g, '');
+  if (s.length >= 12) return `${s.slice(8,10)}:${s.slice(10,12)}`;
+  return String(dt);
+}
+function fmtDate(d) {
+  // "20260501" → "05.01"
+  if (!d || d.length < 8) return d || '';
+  return `${d.slice(4,6)}.${d.slice(6,8)}`;
+}
+function getStatus(remark) {
+  if (!remark) return { label: '—', pillCls: 'sp-other' };
+  const r = String(remark);
+  if (r.includes('결항') || r.includes('취소')) return { label: '결항', pillCls: 'sp-cancel' };
+  if (r.includes('지연'))                        return { label: '지연', pillCls: 'sp-delay'  };
+  if (r.includes('출발') || r.includes('정상'))  return { label: '정상', pillCls: 'sp-normal' };
+  return { label: r, pillCls: 'sp-other' };
+}
+function airlineEmoji(a) {
+  if (!a) return '✈';
+  if (a.includes('대한') || a.includes('KE')) return '🇰🇷';
+  if (a.includes('아시아나') || a.includes('OZ')) return '🌏';
+  if (a.includes('제주') || a.includes('7C')) return '🏝';
+  if (a.includes('진에어') || a.includes('LJ')) return '🔵';
+  if (a.includes('티웨이') || a.includes('TW')) return '🟡';
+  if (a.includes('에어서울') || a.includes('RS')) return '🔴';
+  if (a.includes('이스타') || a.includes('ZE')) return '⭐';
+  return '✈';
+}
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>

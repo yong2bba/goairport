@@ -1,0 +1,6 @@
+node_modules/
+.env
+airport-wayfinding-v2.html
+airportAPI.docx
+PRD.md
+.claude/
