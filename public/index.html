@@ -698,6 +698,12 @@ async function loadDemoFlights() {
 
     try {
       const params = new URLSearchParams({ searchDate: dateStr, numOfRows: 50, pageNo: 1 });
+      // 오늘은 API에 searchFrom을 넘겨 cutoff 이전 편을 처음부터 제외
+      if (i === 0) {
+        const hh = String(cutoff.getHours()).padStart(2, '0');
+        const mm = String(cutoff.getMinutes()).padStart(2, '0');
+        params.set('searchFrom', hh + mm);
+      }
       const res  = await fetch(`/api/flights?${params}`, { signal: controller.signal });
       clearTimeout(tid);
       const data = await res.json();

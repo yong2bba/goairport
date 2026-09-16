@@ -1,6 +1,7 @@
 node_modules/
 .env
-airport-wayfinding-v2.html
-airportAPI.docx
-PRD.md
 .claude/
+
+# 로컬 참고 자료 (저장소 비포함)
+airportAPI.docx
+portfolio.md
